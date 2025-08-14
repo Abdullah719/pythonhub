@@ -1,0 +1,52 @@
+version: "3.9"
+
+services:
+  jupyter:
+    image: jupyter/datascience-notebook:latest
+    container_name: pythonhub_jupyter
+    restart: unless-stopped
+    environment:
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN}
+      JUPYTER_ENABLE_LAB: "yes"
+    ports:
+      - "${BIND_HOST}:8888:8888"
+    user: root
+    volumes:
+      - ./work:/home/jovyan/work
+    command: start-notebook.sh --NotebookApp.token=${JUPYTER_TOKEN}
+
+  cronicle:
+    build:
+      context: .
+      dockerfile: Dockerfile.cronicle
+    container_name: pythonhub_cronicle
+    user: root
+    restart: unless-stopped
+    environment:
+      - CRONICLE_base_app_url=http://localhost:3012
+      - CRONICLE_WebServer__http_port=3012
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    ports:
+      - "${BIND_HOST}:3012:3012"
+    volumes:
+      - ./cronicle:/opt/cronicle/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  portal:
+    image: python:3.11-slim
+    container_name: pythonhub_portal
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      - CRONICLE_URL=http://cronicle:3012
+      - CRONICLE_API_KEY=${CRONICLE_API_KEY}
+      - CRONICLE_HOST=${CRONICLE_HOST}
+      - TZ=Australia/Perth
+    volumes:
+      - ./portal:/app
+      - ./work:/work:ro
+    command: bash -lc "pip install --no-cache-dir streamlit requests && streamlit run app.py --server.port=8501 --server.headless=true --browser.gatherUsageStats=false"
+    ports:
+      - "${BIND_HOST}:8501:8501"
+    depends_on:
+      - cronicle

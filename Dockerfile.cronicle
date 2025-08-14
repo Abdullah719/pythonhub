@@ -1,0 +1,3 @@
+FROM soulteary/cronicle:latest
+RUN apk add --no-cache docker-cli bash curl
+ENV DOCKER_HOST=unix:///var/run/docker.sock
